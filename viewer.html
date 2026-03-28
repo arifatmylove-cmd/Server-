@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>📱 Live Screen Viewer</title>
+<meta name="viewport" content="width=device-width">
+<style>
+* {margin:0;padding:0;box-sizing:border-box;}
+body {background:#000;color:#0f0;font-family:monospace;height:100vh;overflow:hidden;}
+#screen {width:100vw;height:100vh;object-fit:contain;background:#111;}
+#panel {position:fixed;top:10px;left:10px;background:rgba(0,0,0,0.9);padding:15px;max-width:300px;}
+#status {position:fixed;top:10px;right:10px;background:rgba(0,0,0,0.9);padding:10px;}
+select,button {background:#000;color:#0f0;border:1px solid #0f0;padding:8px;margin:5px 0;width:100%;font-family:inherit;}
+button {background:#0f0;color:#000;cursor:pointer;}
+button:hover {background:#0a0;}
+.device {padding:10px;border-bottom:1px solid #333;cursor:pointer;}
+.device:hover {background:#080;}
+#fps {color:#ff0;}
+</style>
+</head>
+<body>
+<img id="screen">
+<div id="panel">
+<h3>📱 Devices</h3>
+<select id="devices"><option>No devices</option></select>
+<button onclick="connect()">Connect</button>
+<button onclick="refresh()">Refresh</button>
+</div>
+<div id="status">
+Status: <span id="status">Disconnected</span><br>
+FPS: <span id="fps">0</span>
+</div>
+
+<script>
+let currentDevice = '';
+let fpsCount = 0;
+let lastTime = Date.now();
+
+function refresh() {
+  fetch('/devices').then(r=>r.json()).then(devices => {
+    const sel = document.getElementById('devices');
+    sel.innerHTML = '';
+    if (devices.length === 0) {
+      sel.innerHTML = '<option>No active devices</option>';
+      return;
+    }
+    devices.forEach(d => {
+      const opt = document.createElement('option');
+      opt.value = d.id;
+      opt.text = d.id.slice(0,16) + ' (' + d.frames + ' frames)';
+      sel.appendChild(opt);
+    });
+  });
+}
+
+function connect() {
+  const sel = document.getElementById('devices');
+  currentDevice = sel.value;
+  if (!currentDevice) return;
+  document.getElementById('status').textContent = 'Streaming...';
+  stream();
+}
+
+function stream() {
+  if (!currentDevice) return;
+  const img = document.getElementById('screen');
+  img.onload = () => {
+    fpsCount++;
+    const now = Date.now();
+    if (now - lastTime > 1000) {
+      document.getElementById('fps').textContent = fpsCount;
+      fpsCount = 0;
+      lastTime = now;
+    }
+  };
+  img.src = '/view?device=' + currentDevice + '&_=' + Date.now();
+}
+
+setInterval(stream, 100); // 10 FPS
+setInterval(refresh, 2000);
+refresh();
+</script>
+</body>
+</html>
